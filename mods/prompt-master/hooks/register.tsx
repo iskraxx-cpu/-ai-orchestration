@@ -131,6 +131,18 @@ const isFromPerson = (e: PromptSubmitInput): boolean =>
     e.origin.kind === 'sdk' ||
     e.origin.kind === 'unclassified')
 
+// «пм. черновик» or «пм: черновик» (or `pm`): the mod's own mark at the
+// start of a prompt, for a surface that draws no button. Answers the draft
+// after the mark, or null for a prompt that carries none.
+const MARK = /^\s*(?:пм|pm)\s*(?::\s*|\.\s+)/i
+
+const markedDraft = (text: string): string | null => {
+  const mark = MARK.exec(text)
+  const draft = mark === null ? '' : text.slice(mark[0].length).trim()
+
+  return draft === '' ? null : draft
+}
+
 const pressMaster = async (
   $: EngineInterface,
   configured: string,
@@ -254,13 +266,19 @@ export const register: Register = (on, options) => {
       await update($, original, () => null)
     }
 
-    const draft = e.text.trim()
+    const typed = e.text.trim()
+    const marked = markedDraft(typed)
+    const armed = await read($, isArmed)
 
-    if (draft === '' || !(await read($, isArmed))) {
+    if (typed === '' || (marked === null && !armed)) {
       return next(e)
     }
 
-    await update($, isArmed, () => false)
+    if (armed) {
+      await update($, isArmed, () => false)
+    }
+
+    const draft = marked ?? typed
 
     // Already rewritten in the box, and sent as the person left it.
     if (memo !== null && draft === memo.result) {
@@ -299,8 +317,12 @@ export const register: Register = (on, options) => {
     }
 
     // A terminal's own row shows the rewrite; an app may show the prompt as
-    // typed, so there the transcript says what was actually sent.
-    if ((await $.session.surfaces()).some(surface => surface !== 'terminal')) {
+    // typed, so anywhere else the transcript says what was actually sent.
+    const surfaces = await $.session.surfaces()
+    const isTerminalOnly =
+      surfaces.length > 0 && surfaces.every(surface => surface === 'terminal')
+
+    if (!isTerminalOnly) {
       $.ui.log(`Промпт мастер отправил усиленный промпт:\n${done.text}`)
     }
 
@@ -309,7 +331,7 @@ export const register: Register = (on, options) => {
       text: done.text,
       context: [
         ...(e.context ?? []),
-        `Это сообщение перед отправкой переписал мод «Промпт мастер». Исходный черновик пользователя, дословно:\n<original_draft>\n${draft}\n</original_draft>\nЕсли переписанный текст расходится с черновиком по смыслу или добавляет требования, которых в черновике нет, верь черновику.`,
+        `Это сообщение перед отправкой переписал мод «Промпт мастер». Сообщение пользователя, как он его набрал (метка «пм» в начале, если она есть, — команда моду, а не часть запроса):\n<original_draft>\n${typed}\n</original_draft>\nЕсли переписанный текст расходится с черновиком по смыслу или добавляет требования, которых в черновике нет, верь черновику.`,
       ],
     })
     // Whatever goes wrong here, the prompt is sent as the person wrote it.

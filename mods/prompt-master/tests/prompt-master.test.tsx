@@ -208,3 +208,46 @@ test('a draft the box would not take is rewritten on send, once', async ($, on) 
   expect(world.asked).toEqual(['напиши отчёт'])
   await ui.unmount()
 })
+
+test('a prompt that starts with the mark is rewritten with no button pressed', async ($, on) => {
+  const world = engine(on)
+
+  await $.prompt.submit(typed('пм. сделай лендинг для курса'))
+  await $.prompt.submit(typed('PM: add dark mode'))
+
+  expect(world.sent.map(e => e.text)).toEqual([
+    'STRONG(сделай лендинг для курса)',
+    'STRONG(add dark mode)',
+  ])
+  // The model that reads the prompt also gets it as the person typed it.
+  expect(world.sent[0]?.context?.join('\n')).toMatch(
+    /пм\. сделай лендинг для курса/,
+  )
+})
+
+test('text that only looks like the mark goes as written', async ($, on) => {
+  const world = engine(on)
+  const texts = [
+    'пм сказал, что сроки сдвинулись',
+    'pm.example.com не отвечает',
+    'пм.',
+  ]
+
+  for (const text of texts) {
+    await $.prompt.submit(typed(text))
+  }
+
+  expect(world.sent.map(e => e.text)).toEqual(texts)
+  expect(world.asked).toEqual([])
+})
+
+test('a marked prompt whose rewrite fails goes as typed', async ($, on) => {
+  const world = engine(on, {
+    answer: () => ({ isAnswered: false, reason: 'aborted', usage: USAGE }),
+  })
+
+  await $.prompt.submit(typed('пм: почини сборку'))
+
+  expect(world.sent[0]?.text).toBe('пм: почини сборку')
+  expect(world.sent[0]?.context).toBeUndefined()
+})
