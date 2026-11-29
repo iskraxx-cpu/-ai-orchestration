@@ -131,10 +131,11 @@ const isFromPerson = (e: PromptSubmitInput): boolean =>
     e.origin.kind === 'sdk' ||
     e.origin.kind === 'unclassified')
 
-// «пм. черновик» or «пм: черновик» (or `pm`): the mod's own mark at the
-// start of a prompt, for a surface that draws no button. Answers the draft
-// after the mark, or null for a prompt that carries none.
-const MARK = /^\s*(?:пм|pm)\s*(?::\s*|\.\s+)/i
+// «пм черновик» (or `pm`, with or without a colon, dot or comma after it):
+// the mod's own mark at the start of a prompt, for a surface that draws no
+// button. Answers the draft after the mark, or null for a prompt that
+// carries none. `пмы`, `pm2` and `pm.example.com` are not the mark.
+const MARK = /^\s*(?:пм|pm)(?:\s*:\s*|\s*[.,]\s+|\s+)/i
 
 const markedDraft = (text: string): string | null => {
   const mark = MARK.exec(text)
@@ -285,31 +286,43 @@ export const register: Register = (on, options) => {
       return next(e)
     }
 
-    if (draft.length > MAX_DRAFT_CHARS) {
-      $.ui.toast(
-        'Промпт мастер: промпт слишком длинный, чтобы переписать его без потерь. Отправлен как есть.',
-      )
-
-      return next(e)
-    }
-
-    $.ui.status('Промпт мастер усиливает промпт…')
-    await update($, isBusy, () => true)
     let done: Rewrite
 
-    try {
-      done = await rewrite($, draft, configured)
-    } catch {
-      done = { failure: 'не удалось вызвать модель' }
-    } finally {
-      $.ui.status(undefined)
-      await update($, isBusy, () => false)
+    if (draft.length > MAX_DRAFT_CHARS) {
+      done = { failure: 'промпт слишком длинный, чтобы переписать его без потерь' }
+    } else {
+      $.ui.status('Промпт мастер усиливает промпт…')
+      await update($, isBusy, () => true)
+
+      try {
+        done = await rewrite($, draft, configured)
+      } catch {
+        done = { failure: 'не удалось вызвать модель' }
+      } finally {
+        $.ui.status(undefined)
+        await update($, isBusy, () => false)
+      }
     }
+
+    // With no surface attached (a phone following a cloud session) nothing
+    // the mod shows reaches the person: the reply is then the one place they
+    // can learn what the mod did, so the model is asked to say it.
+    const surfaces = await $.session.surfaces()
+    const isUnseen = surfaces.length === 0
+    const context = e.context ?? []
 
     if ('failure' in done) {
       $.ui.toast(`Промпт мастер: ${done.failure}. Промпт отправлен как есть.`)
 
-      return next(e)
+      return isUnseen
+        ? next({
+            ...e,
+            context: [
+              ...context,
+              `Пользователь просил мод «Промпт мастер» усилить это сообщение перед отправкой (метка «пм» в начале, если она есть, — команда моду, а не часть запроса), но мод не смог: ${done.failure}. Сообщение пришло как набрано. Скажи об этом пользователю одной строкой в начале ответа и отвечай на сообщение как обычно.`,
+            ],
+          })
+        : next(e)
     }
 
     if (done.text === draft) {
@@ -318,11 +331,7 @@ export const register: Register = (on, options) => {
 
     // A terminal's own row shows the rewrite; an app may show the prompt as
     // typed, so anywhere else the transcript says what was actually sent.
-    const surfaces = await $.session.surfaces()
-    const isTerminalOnly =
-      surfaces.length > 0 && surfaces.every(surface => surface === 'terminal')
-
-    if (!isTerminalOnly) {
+    if (isUnseen || surfaces.some(surface => surface !== 'terminal')) {
       $.ui.log(`Промпт мастер отправил усиленный промпт:\n${done.text}`)
     }
 
@@ -330,8 +339,12 @@ export const register: Register = (on, options) => {
       ...e,
       text: done.text,
       context: [
-        ...(e.context ?? []),
-        `Это сообщение перед отправкой переписал мод «Промпт мастер». Сообщение пользователя, как он его набрал (метка «пм» в начале, если она есть, — команда моду, а не часть запроса):\n<original_draft>\n${typed}\n</original_draft>\nЕсли переписанный текст расходится с черновиком по смыслу или добавляет требования, которых в черновике нет, верь черновику.`,
+        ...context,
+        `Это сообщение перед отправкой переписал мод «Промпт мастер». Сообщение пользователя, как он его набрал (метка «пм» в начале, если она есть, — команда моду, а не часть запроса):\n<original_draft>\n${typed}\n</original_draft>\nЕсли переписанный текст расходится с черновиком по смыслу или добавляет требования, которых в черновике нет, верь черновику.${
+          isUnseen
+            ? ' Пользователь сейчас не видит, как мод переписал его сообщение: начни ответ со строки «Промпт мастер усилил запрос:» и цитаты переписанного текста, а затем отвечай по существу.'
+            : ''
+        }`,
       ],
     })
     // Whatever goes wrong here, the prompt is sent as the person wrote it.

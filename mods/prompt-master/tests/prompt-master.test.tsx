@@ -1,5 +1,10 @@
 import { expect, test } from 'claude-code/testing'
-import type { ModelCompleteResult, On, PromptSubmitInput } from 'claude-code'
+import type {
+  ModelCompleteResult,
+  On,
+  PromptSubmitInput,
+  RenderSurface,
+} from 'claude-code'
 
 const BAND = {
   plugin: 'prompt-master',
@@ -33,9 +38,11 @@ const engine = (
       usage: USAGE,
     }),
     takesFill = true,
+    surfaces = ['desktop'],
   }: {
     answer?: (draft: string) => ModelCompleteResult
     takesFill?: boolean
+    surfaces?: readonly RenderSurface[]
   } = {},
 ) => {
   const world = {
@@ -48,7 +55,7 @@ const engine = (
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.model', () => ({ value: 'test-model' }))
   on('session.messages', () => ({ value: [] }))
-  on('session.surfaces', () => ({ value: ['desktop'] }))
+  on('session.surfaces', () => ({ value: surfaces }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('ui.log', (_, e) => {
@@ -214,10 +221,15 @@ test('a prompt that starts with the mark is rewritten with no button pressed', a
 
   await $.prompt.submit(typed('пм. сделай лендинг для курса'))
   await $.prompt.submit(typed('PM: add dark mode'))
+  // The way it is typed on a phone: the mark, a space, the draft.
+  await $.prompt.submit(typed('пм сделай обложку для урока'))
+  await $.prompt.submit(typed('Пм, перепиши вступление'))
 
   expect(world.sent.map(e => e.text)).toEqual([
     'STRONG(сделай лендинг для курса)',
     'STRONG(add dark mode)',
+    'STRONG(сделай обложку для урока)',
+    'STRONG(перепиши вступление)',
   ])
   // The model that reads the prompt also gets it as the person typed it.
   expect(world.sent[0]?.context?.join('\n')).toMatch(
@@ -228,9 +240,11 @@ test('a prompt that starts with the mark is rewritten with no button pressed', a
 test('text that only looks like the mark goes as written', async ($, on) => {
   const world = engine(on)
   const texts = [
-    'пм сказал, что сроки сдвинулись',
+    'пмы сказали, что сроки сдвинулись',
+    'pm2 restart all',
     'pm.example.com не отвечает',
     'пм.',
+    'пм',
   ]
 
   for (const text of texts) {
@@ -250,4 +264,26 @@ test('a marked prompt whose rewrite fails goes as typed', async ($, on) => {
 
   expect(world.sent[0]?.text).toBe('пм: почини сборку')
   expect(world.sent[0]?.context).toBeUndefined()
+})
+
+test('with no surface attached, the reply is asked to show what the mod did', async ($, on) => {
+  // A phone following a cloud session: nothing the mod draws reaches it.
+  const world = engine(on, { surfaces: [] })
+
+  await $.prompt.submit(typed('пм сделай обложку для урока'))
+
+  expect(world.sent[0]?.text).toBe('STRONG(сделай обложку для урока)')
+  expect(world.sent[0]?.context?.join('\n')).toMatch(/Промпт мастер усилил запрос/)
+})
+
+test('with no surface attached, a failed rewrite is told through the reply', async ($, on) => {
+  const world = engine(on, {
+    surfaces: [],
+    answer: () => ({ isAnswered: false, reason: 'aborted', usage: USAGE }),
+  })
+
+  await $.prompt.submit(typed('пм почини сборку'))
+
+  expect(world.sent[0]?.text).toBe('пм почини сборку')
+  expect(world.sent[0]?.context?.join('\n')).toMatch(/мод не смог/)
 })
