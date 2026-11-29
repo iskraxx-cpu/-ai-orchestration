@@ -1,0 +1,11 @@
+{
+  "name": "ai-orchestration-mods",
+  "owner": { "name": "iskraxx-cpu" },
+  "plugins": [
+    {
+      "name": "prompt-master",
+      "source": "./mods/prompt-master",
+      "description": "Кнопка «Промпт мастер» над полем ввода: переписывает черновик промпта в сильный перед отправкой."
+    }
+  ]
+}

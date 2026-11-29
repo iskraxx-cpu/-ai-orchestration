@@ -1,0 +1,15 @@
+{
+  "name": "prompt-master",
+  "version": "0.1.0",
+  "description": "Кнопка «Промпт мастер» над полем ввода: переписывает черновик промпта в сильный перед отправкой.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "model": {
+      "type": "string",
+      "title": "Модель для переписывания",
+      "description": "session — модель самой сессии; haiku быстрее и дешевле, opus тщательнее.",
+      "default": "session",
+      "options": ["session", "haiku", "sonnet", "opus"]
+    }
+  }
+}

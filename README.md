@@ -32,3 +32,4 @@ npx remotion render HelloWorld out/video.mp4
 - `src/Root.tsx` — список композиций (`<Composition>`)
 - `src/HelloWorld.tsx` — пример анимированной композиции
 - `remotion.config.ts` — конфигурация рендера
+- `mods/prompt-master/` — мод для Claude Code «Промпт мастер» (см. его `README.md`)
