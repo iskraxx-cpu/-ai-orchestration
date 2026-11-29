@@ -1,11 +1,18 @@
 {
   "name": "ai-orchestration-mods",
-  "owner": { "name": "iskraxx-cpu" },
+  "owner": {
+    "name": "iskraxx-cpu"
+  },
   "plugins": [
     {
       "name": "prompt-master",
       "source": "./mods/prompt-master",
       "description": "Кнопка «Промпт мастер» над полем ввода: переписывает черновик промпта в сильный перед отправкой."
+    },
+    {
+      "name": "shutnik",
+      "source": "./mods/shutnik",
+      "description": "Кнопка «ШУТНИК» и команда «шутник»: Claude смотрит на проект и выдаёт про него короткий стендап."
     }
   ]
 }
