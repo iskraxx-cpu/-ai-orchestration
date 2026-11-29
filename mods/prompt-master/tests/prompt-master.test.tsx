@@ -224,12 +224,22 @@ test('a prompt that starts with the mark is rewritten with no button pressed', a
   // The way it is typed on a phone: the mark, a space, the draft.
   await $.prompt.submit(typed('пм сделай обложку для урока'))
   await $.prompt.submit(typed('Пм, перепиши вступление'))
+  // And with the draft in brackets, as a placeholder is written.
+  await $.prompt.submit(typed('Пм< создай смешную шутку про вайбкодера>'))
+  await $.prompt.submit(typed('пм <ваш черновик>'))
+  await $.prompt.submit(typed('пм «сократи текст вдвое»'))
+  // Markup after the mark is the draft itself, not brackets around it.
+  await $.prompt.submit(typed('пм <b>жирный</b> не работает, почини'))
 
   expect(world.sent.map(e => e.text)).toEqual([
     'STRONG(сделай лендинг для курса)',
     'STRONG(add dark mode)',
     'STRONG(сделай обложку для урока)',
     'STRONG(перепиши вступление)',
+    'STRONG(создай смешную шутку про вайбкодера)',
+    'STRONG(ваш черновик)',
+    'STRONG(сократи текст вдвое)',
+    'STRONG(<b>жирный</b> не работает, почини)',
   ])
   // The model that reads the prompt also gets it as the person typed it.
   expect(world.sent[0]?.context?.join('\n')).toMatch(
@@ -243,8 +253,10 @@ test('text that only looks like the mark goes as written', async ($, on) => {
     'пмы сказали, что сроки сдвинулись',
     'pm2 restart all',
     'pm.example.com не отвечает',
+    'pm-2 упал после деплоя',
     'пм.',
     'пм',
+    'пм <>',
   ]
 
   for (const text of texts) {

@@ -131,15 +131,44 @@ const isFromPerson = (e: PromptSubmitInput): boolean =>
     e.origin.kind === 'sdk' ||
     e.origin.kind === 'unclassified')
 
-// «пм черновик» (or `pm`, with or without a colon, dot or comma after it):
-// the mod's own mark at the start of a prompt, for a surface that draws no
-// button. Answers the draft after the mark, or null for a prompt that
-// carries none. `пмы`, `pm2` and `pm.example.com` are not the mark.
-const MARK = /^\s*(?:пм|pm)(?:\s*:\s*|\s*[.,]\s+|\s+)/i
+// «пм черновик» (or `pm`): the mod's own mark at the start of a prompt, for a
+// surface that draws no button. After the mark: a space, a colon, a dot,
+// comma or dash and a space, or an opening bracket or quote right away
+// («пм<черновик>»). `пмы`, `pm2` and `pm.example.com` are not the mark.
+const MARK =
+  /^\s*(?:пм|pm)(?:\s*:\s*|\s*[.,;!–—-]\s+|\s+|(?=[<«"'(\[]))/i
 
+// A draft typed inside one pair of brackets or quotes, as a placeholder is
+// written («пм <черновик>»), is the text inside them.
+const PAIRS: Readonly<Record<string, string>> = {
+  '<': '>',
+  '«': '»',
+  '"': '"',
+  "'": "'",
+  '(': ')',
+  '[': ']',
+}
+
+const unbracket = (draft: string): string => {
+  const close = PAIRS[draft[0] ?? '']
+
+  if (close === undefined || !draft.endsWith(close) || draft.length < 2) {
+    return draft
+  }
+
+  const inner = draft.slice(1, -1)
+
+  // «<div>…</div>» is markup, not a draft in brackets.
+  return inner.includes(draft[0] ?? '') || inner.includes(close)
+    ? draft
+    : inner.trim()
+}
+
+// Answers the draft after the mark, or null for a prompt that carries none.
 const markedDraft = (text: string): string | null => {
   const mark = MARK.exec(text)
-  const draft = mark === null ? '' : text.slice(mark[0].length).trim()
+  const draft =
+    mark === null ? '' : unbracket(text.slice(mark[0].length).trim())
 
   return draft === '' ? null : draft
 }
