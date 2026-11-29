@@ -147,6 +147,8 @@ test('the mark is read the ways it gets typed', async ($, on) => {
     ['Пм< создай смешную шутку про вайбкодера>', 'создай смешную шутку про вайбкодера'],
     ['пм <ваш черновик>', 'ваш черновик'],
     ['пм «сократи текст вдвое»', 'сократи текст вдвое'],
+    // The two letters swapped.
+    ['Мп<нужна острая шутка про вайбкодера>', 'нужна острая шутка про вайбкодера'],
     // Markup after the mark is the draft itself, not brackets around it.
     ['пм <b>жирный</b> не работает, почини', '<b>жирный</b> не работает, почини'],
   ] as const
@@ -163,6 +165,7 @@ test('text that only looks like the mark goes as written', async ($, on) => {
   const world = engine(on)
   const texts = [
     'пмы сказали, что сроки сдвинулись',
+    'мпа хватит на такой снимок?',
     'pm2 restart all',
     'pm.example.com не отвечает',
     'pm-2 упал после деплоя',

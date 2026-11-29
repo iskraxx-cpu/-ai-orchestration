@@ -159,12 +159,13 @@ const isFromPerson = (e: PromptSubmitInput): boolean =>
     e.origin.kind === 'sdk' ||
     e.origin.kind === 'unclassified')
 
-// «пм черновик» (or `pm`): the mod's own mark at the start of a prompt, for a
-// surface that draws no button. After the mark: a space, a colon, a dot,
-// comma or dash and a space, or an opening bracket or quote right away
-// («пм<черновик>»). `пмы`, `pm2` and `pm.example.com` are not the mark.
+// «пм черновик» (or `pm`, or the two letters swapped, «мп», as a thumb types
+// them): the mod's own mark at the start of a prompt, for a surface that
+// draws no button. After the mark: a space, a colon, a dot, comma or dash
+// and a space, or an opening bracket or quote right away («пм<черновик>»).
+// `пмы`, `pm2` and `pm.example.com` are not the mark.
 const MARK =
-  /^\s*(?:пм|pm)(?:\s*:\s*|\s*[.,;!–—-]\s+|\s+|(?=[<«"'(\[]))/i
+  /^\s*(?:пм|мп|pm)(?:\s*:\s*|\s*[.,;!–—-]\s+|\s+|(?=[<«"'(\[]))/i
 
 // A draft typed inside one pair of brackets or quotes, as a placeholder is
 // written («пм <черновик>»), is the text inside them.
